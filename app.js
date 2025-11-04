@@ -10,10 +10,10 @@ const MONGO_URL = "mongodb+srv://hotel_booking:hKn0W9Rn6osoDRCH@myatlasclustered
 
 main()
   .then(() => {
-    console.log("✅ Connected to MongoDB Atlas");
+    console.log("Connected to MongoDB Atlas");
   })
   .catch((err) => {
-    console.log("❌ MongoDB Connection Error:", err);
+    console.log("MongoDB Connection Error:", err);
   });
 
 async function main() {
@@ -35,54 +35,74 @@ app.get("/", async (req, res) => {
   res.render("listings/index.ejs", { allListings });
 });
 
-// Index Route
 app.get("/listings", async (req, res) => {
   const allListings = await Listing.find({});
   res.render("listings/index.ejs", { allListings });
 });
 
-// New Route
 app.get("/listings/new", (req, res) => {
   res.render("listings/new.ejs");
 });
 
-// Show Route
-app.get("/listings/:id", async (req, res) => {
-  let { id } = req.params;
-  const listing = await Listing.findById(id);
-  res.render("listings/show.ejs", { listing });
+app.get("/listings/:id", async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const listing = await Listing.findById(id);
+    if (!listing) {
+      return res.status(404).send("Listing not found");
+    }
+    res.render("listings/show.ejs", { listing });
+  } catch (err) {
+    next(err);
+  }
 });
 
-// Create Route
 app.post("/listings", async (req, res) => {
   const newListing = new Listing(req.body.listing);
   await newListing.save();
   res.redirect("/listings");
 });
 
-// Edit Route
-app.get("/listings/:id/edit", async (req, res) => {
-  let { id } = req.params;
-  const listing = await Listing.findById(id);
-  res.render("listings/edit.ejs", { listing });
+app.get("/listings/:id/edit", async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const listing = await Listing.findById(id);
+    if (!listing) {
+      return res.status(404).send("Listing not found");
+    }
+    res.render("listings/edit.ejs", { listing });
+  } catch (err) {
+    next(err);
+  }
 });
 
-// Update Route
-app.put("/listings/:id", async (req, res) => {
-  let { id } = req.params;
-  await Listing.findByIdAndUpdate(id, { ...req.body.listing });
-  res.redirect(`/listings/${id}`);
+app.put("/listings/:id", async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    await Listing.findByIdAndUpdate(id, { ...req.body.listing });
+    res.redirect(`/listings/${id}`);
+  } catch (err) {
+    next(err);
+  }
 });
 
-// Delete Route
-app.delete("/listings/:id", async (req, res) => {
-  let { id } = req.params;
-  let deletedListing = await Listing.findByIdAndDelete(id);
-  console.log(deletedListing);
-  res.redirect("/listings");
+app.delete("/listings/:id", async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    await Listing.findByIdAndDelete(id);
+    res.redirect("/listings");
+  } catch (err) {
+    next(err);
+  }
 });
 
+app.use((err, req, res, next) => {
+  if (err.name === "CastError") {
+    return res.status(400).send("Invalid Listing ID format.");
+  }
+  res.status(500).send("Something went wrong. Please try again later.");
+});
 
 app.listen(8080, () => {
-  console.log("🚀 Server is running on port 8080");
+  console.log("Server is running on port 8080");
 });
